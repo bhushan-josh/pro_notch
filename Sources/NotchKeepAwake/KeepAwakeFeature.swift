@@ -48,6 +48,80 @@ final class KeepAwakeManager: IdleActivityProvider {
     @ObservationIgnored private var userActivityID: IOPMAssertionID = 0
     @ObservationIgnored private var expiryTask: Task<Void, Never>?
     @ObservationIgnored private var userActivityTask: Task<Void, Never>?
+    @ObservationIgnored private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    @ObservationIgnored private var isLocked = false
+    @ObservationIgnored private var isAsleep = false
+    @ObservationIgnored private var isSessionInactive = false
+
+    /// While the Mac is locked, asleep or switched to another user, the assertion is let go so the
+    /// display and system can sleep; Keep Awake stays on and takes it again once the user is back.
+    private var isSuspended: Bool { isLocked || isAsleep || isSessionInactive }
+
+    func startObservingSystemState() {
+        guard observers.isEmpty else { return }
+        isLocked = Self.sessionIsLocked
+        let distributed = DistributedNotificationCenter.default()
+        observe(distributed, "com.apple.screenIsLocked") { $0.isLocked = true }
+        observe(distributed, "com.apple.screenIsUnlocked") { $0.isLocked = false }
+        let workspace = NSWorkspace.shared.notificationCenter
+        observe(workspace, NSWorkspace.willSleepNotification.rawValue) { $0.isAsleep = true }
+        observe(workspace, NSWorkspace.didWakeNotification.rawValue) {
+            $0.isAsleep = false
+            // A wake into the login window may not repeat the lock notification.
+            $0.isLocked = Self.sessionIsLocked
+        }
+        observe(workspace, NSWorkspace.sessionDidResignActiveNotification.rawValue) { $0.isSessionInactive = true }
+        observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification.rawValue) { $0.isSessionInactive = false }
+    }
+
+    func stopObservingSystemState() {
+        observers.forEach { center, token in center.removeObserver(token) }
+        observers.removeAll()
+        isLocked = false
+        isAsleep = false
+        isSessionInactive = false
+    }
+
+    private func observe(_ center: NotificationCenter, _ name: String, _ change: @escaping @MainActor (KeepAwakeManager) -> Void) {
+        let token = center.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                change(self)
+                self.syncAssertion()
+            }
+        }
+        observers.append((center, token))
+    }
+
+    private static var sessionIsLocked: Bool {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
+        return (session["CGSSessionScreenIsLocked"] as? Bool) ?? false
+    }
+
+    /// Holds the assertion exactly while Keep Awake is on and the user is at the Mac.
+    private func syncAssertion() {
+        guard isActive else { return }
+        if let endsAt, endsAt <= Date() {
+            stop()
+        } else if isSuspended {
+            releaseAssertion()
+        } else if assertionID == 0 {
+            acquireAssertion()
+        }
+    }
+
+    @discardableResult
+    private func acquireAssertion() -> Bool {
+        releaseAssertion()
+        let keepDisplayOn = Defaults[KeepAwakeSettings.keepDisplayOn]
+        let type = keepDisplayOn ? kIOPMAssertionTypePreventUserIdleDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep
+        var id: IOPMAssertionID = 0
+        let result = IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Pro Notch Keep Awake" as CFString, &id)
+        guard result == kIOReturnSuccess else { return false }
+        assertionID = id
+        if keepDisplayOn { startDeclaringUserActivity() }
+        return true
+    }
 
     func toggle() {
         if isActive {
@@ -58,14 +132,11 @@ final class KeepAwakeManager: IdleActivityProvider {
     }
 
     func start(for duration: KeepAwakeDuration) {
-        releaseAssertion()
-        let keepDisplayOn = Defaults[KeepAwakeSettings.keepDisplayOn]
-        let type = keepDisplayOn ? kIOPMAssertionTypePreventUserIdleDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep
-        var id: IOPMAssertionID = 0
-        let result = IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Pro Notch Keep Awake" as CFString, &id)
-        guard result == kIOReturnSuccess else { return }
-        assertionID = id
-        if keepDisplayOn { startDeclaringUserActivity() }
+        if isSuspended {
+            releaseAssertion()
+        } else {
+            guard acquireAssertion() else { return }
+        }
         isActive = true
         idleActivityUpdatedAt = Date()
         expiryTask?.cancel()
@@ -109,7 +180,7 @@ final class KeepAwakeManager: IdleActivityProvider {
 
     private func declareUserActivity() {
         // Declaring activity wakes the display, so leave a screen the user locked dark.
-        guard !SystemStatus.shared.isScreenLocked else { return }
+        guard !isSuspended else { return }
         IOPMAssertionDeclareUserActivity("Pro Notch Keep Awake" as CFString, kIOPMUserActiveLocal, &userActivityID)
     }
 
@@ -223,6 +294,7 @@ public final class KeepAwakeFeature: NotchFeature {
             KeepAwakeSettingsView()
         })
         registry.register(idleProvider: manager)
+        manager.startObservingSystemState()
         applyHeaderButton()
         settingsObserver = Defaults.observe([KeepAwakeSettings.showHeaderButton.name, KeepAwakeSettings.showIndicator.name]) { [weak self] in
             self?.applyHeaderButton()
@@ -232,6 +304,7 @@ public final class KeepAwakeFeature: NotchFeature {
 
     public func stop() {
         manager.stop()
+        manager.stopObservingSystemState()
         NotchRegistry.shared.unregister(headerAccessoryID: "keepAwake")
         settingsObserver = nil
     }
