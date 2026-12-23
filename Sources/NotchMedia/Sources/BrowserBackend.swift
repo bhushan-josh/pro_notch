@@ -266,12 +266,15 @@ final class BrowserBackend: PollingBackend {
     function __dnPick(){var els=[].slice.call(document.querySelectorAll('video,audio'));for(var i=0;i<els.length;i++){var e=els[i];if(!e.paused&&!e.ended&&!e.muted&&e.readyState>1)return e;}for(var j=0;j<els.length;j++){var f=els[j];if(f.currentTime>0&&!f.ended&&!f.muted&&f.duration>0)return f;}return null;}
     """#
 
+    /// Spotify's web player keeps no media element in the page and leaves `playbackState` at "none" while playing,
+    /// so there its play/pause button stands in for both.
     private static let readScript = pickElement + #"""
     (function(){function secs(s){if(!s)return 0;var p=s.trim().split(':');var v=0;for(var i=0;i<p.length;i++)v=v*60+(parseFloat(p[i])||0);return v;}
     var ms=navigator.mediaSession,m=ms&&ms.metadata,e=__dnPick(),h=location.hostname,st=ms?ms.playbackState:'none';
-    if(!e&&!(m&&m.title&&st!=='none'))return '';
+    var sp=h.indexOf('spotify.com')>=0,b=sp?document.querySelector('[data-testid="control-button-playpause"]'):null;
+    if(!e&&!(m&&m.title&&(st!=='none'||b)))return '';
     var playing=e?!e.paused:st==='playing',c=e?e.currentTime:0,d=e&&isFinite(e.duration)?e.duration:0;
-    if(h.indexOf('spotify.com')>=0){var pp=document.querySelector('[data-testid="playback-position"]'),pd=document.querySelector('[data-testid="playback-duration"]');if(pp&&pd){c=secs(pp.textContent);d=secs(pd.textContent);}var b=document.querySelector('[data-testid="control-button-playpause"]');if(b){var l=(b.getAttribute('aria-label')||'').toLowerCase();if(l)playing=l.indexOf('pause')>=0;}}
+    if(sp){var pp=document.querySelector('[data-testid="playback-position"]'),pd=document.querySelector('[data-testid="playback-duration"]');if(pp&&pd){c=secs(pp.textContent);d=secs(pd.textContent);}if(b){var l=(b.getAttribute('aria-label')||'').toLowerCase();if(l)playing=l.indexOf('pause')>=0;}}
     var art='';if(m&&m.artwork&&m.artwork.length){art=m.artwork[m.artwork.length-1].src;}
     if(!art&&h.indexOf('youtube.com')>=0){var v=new URLSearchParams(location.search).get('v');if(v)art='https://i.ytimg.com/vi/'+v+'/hqdefault.jpg';}
     return JSON.stringify({t:(m&&m.title)||document.title,a:(m&&m.artist)||h.replace(/^www\./,''),al:(m&&m.album)||'',c:c,d:d,p:!playing,r:e?e.playbackRate:1,art:art,u:location.href});})()
