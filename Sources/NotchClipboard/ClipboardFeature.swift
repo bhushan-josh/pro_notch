@@ -13,7 +13,7 @@ public final class ClipboardFeature: NotchFeature {
 
     public func start() {
         let store = store
-        NotchRegistry.shared.register(settingsPane: SettingsPane(id: "clipboard", title: "Clipboard", symbol: "doc.on.clipboard", color: .blue, category: .general, order: 20) {
+        NotchRegistry.shared.register(settingsPane: SettingsPane(id: "clipboard", title: "Clipboard", symbol: "paperclip", color: .blue, category: .general, order: 20) {
             ClipboardSettingsView(store: store)
         })
         store.onCapture = { [weak self] item in self?.showCopied(item) }
@@ -55,7 +55,7 @@ public final class ClipboardFeature: NotchFeature {
             registry.register(page: NotchPage(
                 id: Self.pageID,
                 title: "Clipboard",
-                symbol: "doc.on.clipboard",
+                symbol: "paperclip",
                 order: 30,
                 resize: PageResize(minSize: CGSize(width: 375, height: 180), maxSize: CGSize(width: 640, height: 480))
             ) {

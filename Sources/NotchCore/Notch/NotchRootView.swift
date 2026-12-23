@@ -222,7 +222,7 @@ struct ExpandedNotchView: View {
         return Button {
             setOverflow(!model.showsOverflow)
         } label: {
-            Image(systemName: isSelected ? (selected?.symbol ?? "ellipsis") : "ellipsis")
+            NotchSymbol(isSelected ? (selected?.symbol ?? "ellipsis") : "ellipsis")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(highlighted ? .white : .white.opacity(0.45))
                 .frame(width: Self.tabWidth, height: 24)
@@ -276,7 +276,7 @@ private struct OverflowTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: page.symbol)
+                NotchSymbol(page.symbol)
                     .font(.system(size: 17, weight: .semibold))
                     .frame(height: 20)
                 Text(page.title)
@@ -302,7 +302,7 @@ private struct PageTabButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: page.symbol)
+            NotchSymbol(page.symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(isSelected ? .white : .white.opacity(0.45))
                 .frame(width: 26, height: 24)

@@ -164,7 +164,7 @@ public struct SettingsIcon: View {
     }
 
     public var body: some View {
-        Image(systemName: symbol)
+        NotchSymbol(symbol)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: 22, height: 22)

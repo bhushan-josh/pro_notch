@@ -6,7 +6,7 @@ import SwiftUI
 
 struct ClipboardCopiedLeading: View {
     var body: some View {
-        Image(systemName: "doc.on.clipboard")
+        NotchSymbol("paperclip")
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -100,7 +100,7 @@ struct ClipboardPage: View {
 
     private var emptyState: some View {
         VStack(spacing: 4) {
-            Image(systemName: query.isEmpty ? "doc.on.clipboard" : "magnifyingglass")
+            NotchSymbol(query.isEmpty ? "paperclip" : "magnifyingglass")
                 .font(.system(size: 18, weight: .medium))
             Text(query.isEmpty ? "Copied items appear here" : "No matches")
                 .font(.system(size: 11, weight: .medium))
