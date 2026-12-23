@@ -85,8 +85,6 @@ struct NotchRootView: View {
     @ViewBuilder
     private var contextMenu: some View {
         Button("Settings…") { registry.openSettings?(nil) }
-        Divider()
-        Button("Quit Pro Notch") { NSApp.terminate(nil) }
     }
 }
 
@@ -170,16 +168,6 @@ struct ExpandedNotchView: View {
                     ForEach(layout.right) { tab($0, selected: selected) }
                     if !layout.overflow.isEmpty { overflowMenu(layout.overflow, selected: selected) }
                     ForEach(registry.headerAccessories) { $0.content().frame(width: Self.tabWidth, height: 24) }
-                    Button {
-                        registry.openSettings?(nil)
-                    } label: {
-                        Image(systemName: "gearshape.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.55))
-                            .frame(width: Self.tabWidth, height: 26)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
                 }
             }
             .frame(height: model.geometry.notchSize.height)
@@ -253,7 +241,7 @@ struct ExpandedNotchView: View {
         let open = NotchLayout.openSize(geometry: model.geometry, page: selected)
         let side = (open.width - model.geometry.notchSize.width - 16) / 2 - (NotchLayout.horizontalContentPadding - 6)
         let slot = Self.tabWidth + Self.tabSpacing
-        let reserved = CGFloat(registry.headerAccessories.count + 1) * slot
+        let reserved = CGFloat(registry.headerAccessories.count) * slot
         let rightCapacity = max(1, Int((side - reserved) / slot))
         let left = Array(pages.prefix(1))
         let rest = Array(pages.dropFirst())

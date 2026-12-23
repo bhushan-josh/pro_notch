@@ -145,7 +145,7 @@ scripts/make-dmg.sh         # build and pack build/ProNotch.dmg for a release
 
 - **Open the notch**: hover over it, or swipe down on it.
 - **More tabs**: tabs that don't fit in the header are behind the **⋯** button.
-- **Settings**: click the gear in the open notch, or use the menu bar icon.
+- **Settings**: right-click the notch and choose **Settings…**, or use the menu bar icon.
 - **Quit**: use **Quit Pro Notch** at the bottom of the settings sidebar, or the menu bar icon.
 
 You can also drive it with URLs, for example from Shortcuts or a terminal:
