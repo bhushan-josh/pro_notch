@@ -17,14 +17,17 @@ public struct NotchPage: Identifiable {
     public var order: Int
     /// Set to let the user drag the open island's bottom edge and corners to resize this page.
     public var resize: PageResize?
+    /// False when there is nothing to show right now; the open island then stays a slim row of tabs.
+    public var hasContent: @MainActor () -> Bool
     public var content: () -> AnyView
 
-    public init(id: String, title: String, symbol: String, order: Int, resize: PageResize? = nil, @ViewBuilder content: @escaping () -> some View) {
+    public init(id: String, title: String, symbol: String, order: Int, resize: PageResize? = nil, hasContent: @escaping @MainActor () -> Bool = { true }, @ViewBuilder content: @escaping () -> some View) {
         self.id = id
         self.title = title
         self.symbol = symbol
         self.order = order
         self.resize = resize
+        self.hasContent = hasContent
         self.content = { AnyView(content()) }
     }
 }
@@ -37,11 +40,14 @@ public enum HomeWidgetKind: String, Sendable {
 public struct HomeWidget: Identifiable {
     public let id: String
     public var kind: HomeWidgetKind
+    /// False leaves the widget out of Home; with no widgets left, Home is only the slim row of tabs.
+    public var hasContent: @MainActor () -> Bool
     public var content: () -> AnyView
 
-    public init(id: String, kind: HomeWidgetKind, @ViewBuilder content: @escaping () -> some View) {
+    public init(id: String, kind: HomeWidgetKind, hasContent: @escaping @MainActor () -> Bool = { true }, @ViewBuilder content: @escaping () -> some View) {
         self.id = id
         self.kind = kind
+        self.hasContent = hasContent
         self.content = { AnyView(content()) }
     }
 }
@@ -222,6 +228,17 @@ public final class NotchRegistry {
     public func unregister(pageID: String) { pages.removeAll { $0.id == pageID } }
     public func unregister(homeWidgetID: String) { homeWidgets.removeAll { $0.id == homeWidgetID } }
     public func unregister(lockScreenWidgetID: String) { lockScreenWidgets.removeAll { $0.id == lockScreenWidgetID } }
+
+    /// The widgets Home shows right now: the kinds picked in settings that have something to show.
+    func visibleHomeWidgets(_ home: ExpandedHome) -> [HomeWidget] {
+        let kinds: [HomeWidgetKind] = switch home {
+        case .duo: [.nowPlaying, .calendar]
+        case .nowPlaying: [.nowPlaying]
+        case .calendar: [.calendar]
+        case .none: []
+        }
+        return kinds.compactMap { kind in homeWidgets.first { $0.kind == kind && $0.hasContent() } }
+    }
 
     func handleSwipe(_ direction: SwipeDirection) -> Bool {
         swipeHandlers.contains { $0(direction) }

@@ -39,7 +39,11 @@ public final class MediaFeature: NotchFeature {
             MediaPermissions.register()
         }
 
-        registry.register(homeWidget: HomeWidget(id: "media", kind: .nowPlaying) {
+        registry.register(homeWidget: HomeWidget(
+            id: "media",
+            kind: .nowPlaying,
+            hasContent: { manager.hasMedia || Defaults[MediaSettings.showIdleClock] }
+        ) {
             NowPlayingWidget()
         })
 

@@ -45,11 +45,15 @@ public enum NotchLayout {
     public static let horizontalContentPadding: CGFloat = 18
     public static let hoverScale: CGFloat = 1.075
     public static let pressScale: CGFloat = 0.94
+    /// How far the slim open island reaches below the camera row, so it grows down a little like the hover pop
+    /// instead of only sideways.
+    public static let slimDrop: CGFloat = 6
 
-    public static func topRadius(open: Bool) -> CGFloat { open ? 24 : 6 }
+    /// `slim` is the open island with nothing under the camera row.
+    public static func topRadius(open: Bool, slim: Bool = false) -> CGFloat { open ? (slim ? 10 : 24) : 6 }
 
-    public static func bottomRadius(open: Bool, hovering: Bool, activity: LiveActivity?) -> CGFloat {
-        if open { return 36 }
+    public static func bottomRadius(open: Bool, slim: Bool = false, hovering: Bool, activity: LiveActivity?) -> CGFloat {
+        if open { return slim ? 16 : 36 }
         if let activity, activity.bottomHeight > 0 { return 19 }
         return hovering ? 13 : 12
     }
@@ -80,9 +84,11 @@ public enum NotchLayout {
     }
 
     /// The open size for a page, honoring a size the user dragged a resizable page to.
+    /// Slim keeps the standard width, so the tabs stay put when the island grows down.
     @MainActor
-    public static func openSize(geometry: NotchGeometry, page: NotchPage?) -> CGSize {
+    public static func openSize(geometry: NotchGeometry, page: NotchPage?, slim: Bool = false) -> CGSize {
         let standard = openSize(geometry: geometry)
+        if slim { return CGSize(width: standard.width, height: geometry.notchSize.height + slimDrop) }
         guard let page, let resize = page.resize, let custom = PageSizeStore.shared.size(for: page.id) else { return standard }
         return resize.clamp(custom)
     }
@@ -114,6 +120,8 @@ public final class NotchModel {
     /// A page resize drag is in progress; the island must not close under the pointer.
     public internal(set) var isResizing = false
     public var selectedPageID = NotchModel.homePageID
+    /// The grid of tabs that did not fit in the header is showing in place of the page.
+    var showsOverflow = false
     /// The display is showing a fullscreen app and the user asked to hide the notch there.
     public internal(set) var isHiddenForFullscreen = false
     /// Frame of the visible shape in window coordinates (top-left origin). Read only by AppKit hit-testing,
@@ -140,6 +148,7 @@ public final class NotchModel {
     public func close() {
         guard isOpen else { return }
         isOpen = false
+        showsOverflow = false
         onOpenChange?(false)
     }
 

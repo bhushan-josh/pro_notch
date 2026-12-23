@@ -287,8 +287,6 @@ struct NowPlayingWidget: View {
             } else if showIdleClock {
                 IdleClockView()
                     .transition(.opacity)
-            } else {
-                NotPlayingView()
             }
         }
         .animation(.notchSnappy, value: manager.hasMedia)
@@ -359,54 +357,6 @@ struct NowPlayingWidget: View {
         .contentShape(Rectangle())
         .onTapGesture { manager.openSourceApp() }
         .help("Open \(manager.sourceAppName)")
-    }
-}
-
-/// The player with nothing loaded: placeholder artwork, empty progress and dimmed controls, no app launching.
-struct NotPlayingView: View {
-    var body: some View {
-        let dim = Color.white.opacity(0.4)
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(.white.opacity(0.1))
-                    Image(systemName: "music.note")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.3))
-                }
-                .frame(width: 56, height: 56)
-                Text("Not Playing")
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .padding(.leading, 14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 1.5) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 1).fill(.white.opacity(0.25)).frame(width: 2, height: 2)
-                    }
-                }
-                .frame(width: 20)
-                .padding(.leading, 8)
-                .padding(.trailing, 4)
-            }
-            HStack(spacing: 8) {
-                Text("-:--").frame(minWidth: 26, alignment: .leading)
-                Capsule().fill(.white.opacity(0.15)).frame(height: 6)
-                Text("-:--").frame(minWidth: 26, alignment: .trailing)
-            }
-            .font(.system(size: 10, weight: .bold).monospacedDigit())
-            .foregroundStyle(dim)
-            .padding(.top, 14)
-            Spacer(minLength: 2)
-            HStack(spacing: 6) {
-                MediaButton(symbol: "backward.fill", size: 19, isEnabled: false) {}
-                MediaButton(symbol: "play.fill", size: 25, isEnabled: false) {}
-                MediaButton(symbol: "forward.fill", size: 19, isEnabled: false) {}
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

@@ -18,7 +18,7 @@ final class WeatherManager {
     private static let maxRetryInterval: TimeInterval = 15 * 60
     // Owned by NotchCalendar, which this module cannot import.
     private static let calendarEnabled = SettingKey("calendar.enabled", default: true)
-    private static let idleClockShowsWeather = SettingKey("nowPlaying.showIdleClock", default: true)
+    private static let idleClockShowsWeather = SettingKey("nowPlaying.showIdleClock", default: false)
     private static let calendarShowsWeather = SettingKey("calendar.showWeatherOnEmptyDay", default: true)
     private static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
 

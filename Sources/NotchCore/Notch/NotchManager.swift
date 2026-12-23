@@ -16,7 +16,13 @@ public final class NotchManager {
     private init() {}
 
     public func start() {
-        NotchRegistry.shared.register(page: NotchPage(id: NotchModel.homePageID, title: "Home", symbol: "house.fill", order: 0) {
+        NotchRegistry.shared.register(page: NotchPage(
+            id: NotchModel.homePageID,
+            title: "Home",
+            symbol: "house.fill",
+            order: 0,
+            hasContent: { !NotchRegistry.shared.visibleHomeWidgets(Defaults[CoreSettings.expandedHome]).isEmpty }
+        ) {
             HomePageView()
         })
         fullscreenDisplays = SpaceInspector.fullscreenDisplayUUIDs()

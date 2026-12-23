@@ -14,11 +14,12 @@ struct NotchRootView: View {
         let kind = IslandKind(open: open, activity: activity)
         let hovering = model.isHovering && !open
         let page = registry.pages.first { $0.id == model.selectedPageID } ?? registry.pages.first
+        let slim = !model.showsOverflow && page?.hasContent() != true
         let size = open
-            ? NotchLayout.openSize(geometry: model.geometry, page: page)
+            ? NotchLayout.openSize(geometry: model.geometry, page: page, slim: slim)
             : NotchLayout.closedSize(geometry: model.geometry, activity: activity)
-        let top = NotchLayout.topRadius(open: open)
-        let bottom = NotchLayout.bottomRadius(open: open, hovering: hovering, activity: activity)
+        let top = NotchLayout.topRadius(open: open, slim: slim)
+        let bottom = NotchLayout.bottomRadius(open: open, slim: slim, hovering: hovering, activity: activity)
         let shape = NotchShape(topRadius: top, bottomRadius: bottom)
         let scale = open ? 1 : (model.isPressed ? NotchLayout.pressScale : (hovering ? NotchLayout.hoverScale : 1))
 
@@ -65,6 +66,7 @@ struct NotchRootView: View {
         .animation(hovering ? .islandHover : .islandUnhover, value: hovering)
         .animation(.islandPress, value: model.isPressed)
         .animation(.islandExpand, value: model.selectedPageID)
+        .animation(.islandExpand, value: slim)
         .animation(.islandExpand, value: model.geometry)
         .animation(.easeInOut(duration: 0.25), value: theme)
         .onChange(of: kind) { _, new in previousKind = new }
@@ -154,8 +156,6 @@ struct ExpandedNotchView: View {
     private static let tabWidth: CGFloat = 26
     private static let tabSpacing: CGFloat = 2
 
-    @State private var showsOverflow = false
-
     var body: some View {
         let pages = registry.pages
         let selected = pages.first { $0.id == model.selectedPageID } ?? pages.first
@@ -186,15 +186,15 @@ struct ExpandedNotchView: View {
             .padding(.horizontal, NotchLayout.horizontalContentPadding - 6)
 
             Group {
-                if showsOverflow, !layout.overflow.isEmpty {
+                if model.showsOverflow, !layout.overflow.isEmpty {
                     OverflowGrid(pages: layout.overflow, selectedID: selected?.id) { page in
                         withAnimation(.notchSnappy) {
-                            showsOverflow = false
+                            model.showsOverflow = false
                             model.selectedPageID = page.id
                         }
                     }
                     .transition(.opacity)
-                } else if let selected {
+                } else if let selected, selected.hasContent() {
                     selected.content()
                         .id(selected.id)
                         .transition(.opacity)
@@ -206,23 +206,22 @@ struct ExpandedNotchView: View {
             .padding(.top, 4)
         }
         .overlay {
-            if !showsOverflow, let selected, let resize = selected.resize {
+            if !model.showsOverflow, let selected, let resize = selected.resize {
                 PageResizeHandles(page: selected, resize: resize)
             }
         }
-        .onChange(of: model.isOpen) { _, open in if !open { showsOverflow = false } }
-        .onChange(of: layout.overflow.isEmpty) { _, empty in if empty { showsOverflow = false } }
+        .onChange(of: layout.overflow.isEmpty) { _, empty in if empty { model.showsOverflow = false } }
         .foregroundStyle(.white)
     }
 
     private func setOverflow(_ shows: Bool) {
-        withAnimation(.notchSnappy) { showsOverflow = shows }
+        withAnimation(.notchSnappy) { model.showsOverflow = shows }
     }
 
     private func tab(_ page: NotchPage, selected: NotchPage?) -> some View {
-        PageTabButton(page: page, isSelected: !showsOverflow && page.id == selected?.id) {
+        PageTabButton(page: page, isSelected: !model.showsOverflow && page.id == selected?.id) {
             withAnimation(.notchSnappy) {
-                showsOverflow = false
+                model.showsOverflow = false
                 model.selectedPageID = page.id
             }
         }
@@ -231,9 +230,9 @@ struct ExpandedNotchView: View {
     /// Swaps the page area for a grid of the tabs that did not fit in the header.
     private func overflowMenu(_ pages: [NotchPage], selected: NotchPage?) -> some View {
         let isSelected = pages.contains { $0.id == selected?.id }
-        let highlighted = isSelected || showsOverflow
+        let highlighted = isSelected || model.showsOverflow
         return Button {
-            setOverflow(!showsOverflow)
+            setOverflow(!model.showsOverflow)
         } label: {
             Image(systemName: isSelected ? (selected?.symbol ?? "ellipsis") : "ellipsis")
                 .font(.system(size: 12, weight: .semibold))
@@ -333,22 +332,12 @@ struct HomePageView: View {
     private let registry = NotchRegistry.shared
 
     var body: some View {
-        let kinds: [HomeWidgetKind] = switch home {
-        case .duo: [.nowPlaying, .calendar]
-        case .nowPlaying: [.nowPlaying]
-        case .calendar: [.calendar]
-        case .none: []
-        }
-        let widgets = kinds.compactMap { kind in registry.homeWidgets.first { $0.kind == kind } }
-        if widgets.isEmpty {
-            EmptyHomeView()
-        } else {
-            GeometryReader { proxy in
-                if widgets.count > 1, proxy.size.width < NotchLayout.duoMinimumWidth {
-                    single(widgets)
-                } else {
-                    sideBySide(widgets)
-                }
+        let widgets = registry.visibleHomeWidgets(home)
+        GeometryReader { proxy in
+            if widgets.count > 1, proxy.size.width < NotchLayout.duoMinimumWidth {
+                single(widgets)
+            } else {
+                sideBySide(widgets)
             }
         }
     }
@@ -385,20 +374,5 @@ struct HomePageView: View {
                 }
                 .offset(y: -14)
             }
-    }
-}
-
-private struct EmptyHomeView: View {
-    var body: some View {
-        TimelineView(.everyMinute) { context in
-            VStack(spacing: 4) {
-                Text(context.date, format: .dateTime.hour().minute())
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
-                Text(context.date, format: .dateTime.weekday(.wide).month().day())
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
     }
 }

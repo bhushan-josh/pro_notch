@@ -68,7 +68,7 @@ struct MediaSettingsView: View {
                 Toggle("Hide Compact Waveform", isOn: $disableCompactWaveform)
                 Toggle("Disable Artwork Flip", isOn: $disableArtworkFlip)
                 SettingsToggle("Hide Title Extras", info: "Strip suffixes like \"(Remastered 2011)\" or \"(feat. ...)\".", isOn: $hideTitleExtras)
-                SettingsToggle("Clock When Nothing Plays", info: "Show the time, weather and your next event in place of the empty player.", isOn: $showIdleClock)
+                SettingsToggle("Clock When Nothing Plays", info: "Open the island to the time, weather and your next event. When off, it opens as a slim row of tabs.", isOn: $showIdleClock)
             }
 
             Section {
